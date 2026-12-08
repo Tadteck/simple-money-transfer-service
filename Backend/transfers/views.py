@@ -1,3 +1,9 @@
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+from rest_framework import status
+from rest_framework_simplejwt.tokens import RefreshToken
+from django.contrib.auth import authenticate
+from .auth_serializers import RegisterSerializer
 from django.db import connection, DatabaseError
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view
@@ -75,3 +81,58 @@ def customer_transfers(request, customer_id):
         transfers = transfers.filter(status=selected_status)
 
     return Response(TransferSerializer(transfers, many=True).data)
+
+@api_view(["POST"])
+def register(request):
+    serializer = RegisterSerializer(data=request.data)
+
+    if serializer.is_valid():
+        user = serializer.save()
+
+        refresh = RefreshToken.for_user(user)
+
+        return Response({
+            "message": "Registration successful",
+            "user": {
+                "id": user.id,
+                "fullName": user.first_name,
+                "email": user.email
+            },
+            "access": str(refresh.access_token),
+            "refresh": str(refresh)
+        }, status=status.HTTP_201_CREATED)
+
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(["POST"])
+def login(request):
+    email = request.data.get("email")
+    password = request.data.get("password")
+
+    if not email or not password:
+        return Response(
+            {"error": "Email and password are required"},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    user = authenticate(username=email, password=password)
+
+    if user is None:
+        return Response(
+            {"error": "Invalid email or password"},
+            status=status.HTTP_401_UNAUTHORIZED
+        )
+
+    refresh = RefreshToken.for_user(user)
+
+    return Response({
+        "message": "Login successful",
+        "user": {
+            "id": user.id,
+            "fullName": user.first_name,
+            "email": user.email
+        },
+        "access": str(refresh.access_token),
+        "refresh": str(refresh)
+    }, status=status.HTTP_200_OK)
