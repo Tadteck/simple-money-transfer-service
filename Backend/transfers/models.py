@@ -1,11 +1,12 @@
 from django.db import models
+from django.utils import timezone
 
 
 class Customer(models.Model):
     id = models.BigAutoField(primary_key=True)
     full_name = models.CharField(max_length=100)
     email = models.EmailField(max_length=150, unique=True)
-    created_at = models.DateTimeField()
+    created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         managed = False
@@ -25,7 +26,7 @@ class Recipient(models.Model):
     )
     full_name = models.CharField(max_length=100)
     account_reference = models.CharField(max_length=50)
-    created_at = models.DateTimeField()
+    created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         managed = False
@@ -63,7 +64,7 @@ class Transfer(models.Model):
         choices=Status.choices,
         default=Status.PENDING
     )
-    created_at = models.DateTimeField()
+    created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         managed = False

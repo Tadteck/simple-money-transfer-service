@@ -18,5 +18,23 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    build: .
+    container_name: wiremit-api
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-wiremit}
+      POSTGRES_USER: ${POSTGRES_USER:-wiremit_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wiremit_dev_password}
+      DB_HOST: db
+      DB_PORT: 5432
+      DEBUG: "True"
+      ALLOWED_HOSTS: localhost,127.0.0.1,api
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   postgres_data:
