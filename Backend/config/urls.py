@@ -13,6 +13,8 @@ urlpatterns = [
     path("transfers/<int:transfer_id>/cancel", views.cancel_transfer, name="cancel_transfer"),
 
     path("customers/<int:customer_id>/transfers", views.customer_transfers, name="customer_transfers"),
+    path("customers/me", views.current_customer, name="current_customer"),
+    path("recipients", views.create_recipient, name="create_recipient"),
 
     # Authentication
     path("auth/register", views.register, name="register"),

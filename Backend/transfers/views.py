@@ -1,17 +1,16 @@
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.authentication import JWTAuthentication
 from django.contrib.auth import authenticate
-from .auth_serializers import RegisterSerializer
 from django.db import connection, DatabaseError
 from django.shortcuts import get_object_or_404
-from rest_framework.decorators import api_view
-from rest_framework.response import Response
-from rest_framework import status
 
-from .models import Transfer, Customer
+from .models import Transfer, Customer, Recipient
 from .serializers import TransferCreateSerializer, TransferSerializer
+from .auth_serializers import RegisterSerializer
 
 
 @api_view(["GET"])
@@ -136,3 +135,58 @@ def login(request):
         "access": str(refresh.access_token),
         "refresh": str(refresh)
     }, status=status.HTTP_200_OK)
+
+
+@api_view(["GET"])
+@authentication_classes([JWTAuthentication])
+@permission_classes([IsAuthenticated])
+def current_customer(request):
+    try:
+        customer = Customer.objects.get(email=request.user.email)
+    except Customer.DoesNotExist:
+        return Response({"error": "Customer profile not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    recipients = Recipient.objects.filter(customer=customer).order_by("full_name")
+    return Response({
+        "id": customer.id,
+        "fullName": customer.full_name,
+        "email": customer.email,
+        "recipients": [
+            {
+                "id": recipient.id,
+                "fullName": recipient.full_name,
+                "accountReference": recipient.account_reference,
+            }
+            for recipient in recipients
+        ],
+    })
+
+
+@api_view(["POST"])
+@authentication_classes([JWTAuthentication])
+@permission_classes([IsAuthenticated])
+def create_recipient(request):
+    try:
+        customer = Customer.objects.get(email=request.user.email)
+    except Customer.DoesNotExist:
+        return Response({"error": "Customer profile not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    full_name = request.data.get("fullName", "").strip()
+    account_reference = request.data.get("accountReference", "").strip()
+
+    if not full_name or not account_reference:
+        return Response(
+            {"error": "Recipient name and account reference are required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    recipient = Recipient.objects.create(
+        customer=customer,
+        full_name=full_name,
+        account_reference=account_reference,
+    )
+    return Response({
+        "id": recipient.id,
+        "fullName": recipient.full_name,
+        "accountReference": recipient.account_reference,
+    }, status=status.HTTP_201_CREATED)
